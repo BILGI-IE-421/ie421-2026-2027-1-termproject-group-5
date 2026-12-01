@@ -19,6 +19,7 @@ from pathlib import Path
 
 import folium
 import matplotlib
+import matplotlib.ticker
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -31,13 +32,19 @@ PROCESSED = ROOT / "data" / "processed"
 RAW_DIR = ROOT / "data" / "raw"
 VISUALS = ROOT / "visuals"
 
-# Okabe-Ito colour-blind-safe palette.
-BLUE, ORANGE, GREEN, GREY = "#0072B2", "#E69F00", "#009E73", "#999999"
+# Colours follow the Week 09 rule: grey for context, one accent for the thing the reader must see.
+GREY = "#c4c4c4"     # context
+DARK_GREY = "#8a8a8a"
+INK = "#333333"      # text
+ACCENT = "#eb6834"   # the one thing the reader must see
+BLUE = "#2a78d6"     # a second highlight, used sparingly
 SOURCE_AIRBNB = "Source: Inside Airbnb, Istanbul snapshot {snapshot}"
-PRICE_LABEL = "Nightly price (local currency, as listed)"
+PRICE_LABEL = "Nightly price (TL)"
 TOP_DISTRICTS = 15
 
-plt.rcParams.update({"figure.dpi": 150, "axes.spines.top": False, "axes.spines.right": False})
+plt.rcParams.update({"figure.dpi": 150, "font.size": 11, "axes.spines.top": False,
+                     "axes.spines.right": False, "text.color": INK, "axes.labelcolor": INK,
+                     "xtick.color": INK, "ytick.color": INK, "axes.titleweight": "bold"})
 
 
 def add_source(fig, text):
@@ -57,14 +64,15 @@ def fig_price_distribution(listings, source):
     median = prices.median()
     fig, ax = plt.subplots(figsize=(8, 4.5))
     bins = np.logspace(np.log10(prices.min()), np.log10(prices.max()), 60)
-    ax.hist(prices, bins=bins, color=BLUE)
+    ax.hist(prices, bins=bins, color=GREY)
     ax.set_xscale("log")
-    ax.axvline(median, color=ORANGE, linewidth=2)
-    ax.annotate(f"median {median:,.0f}", xy=(median, ax.get_ylim()[1] * 0.9),
-                xytext=(8, 0), textcoords="offset points", color=ORANGE)
+    ax.axvline(median, color=ACCENT, linewidth=2)
+    ax.annotate(f"median {median:,.0f} TL", xy=(median, ax.get_ylim()[1] * 0.9),
+                xytext=(8, 0), textcoords="offset points", color=ACCENT, fontweight="bold")
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
     ax.set_xlabel(PRICE_LABEL + ", log scale")
     ax.set_ylabel("Number of listings")
-    ax.set_title(f"Half of Istanbul's listings cost less than {median:,.0f} a night", loc="left")
+    ax.set_title(f"Half of Istanbul's listings cost less than {median:,.0f} TL a night", loc="left")
     add_source(fig, source)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(VISUALS / "fig1_price_distribution.png")
@@ -82,14 +90,20 @@ def fig_district_prices(listings, source):
     table = pd.DataFrame(rows).sort_values("median")
 
     fig, ax = plt.subplots(figsize=(8, 6))
-    colors = [ORANGE if i == len(table) - 1 else BLUE for i in range(len(table))]
+    colors = [ACCENT if i == len(table) - 1 else GREY for i in range(len(table))]
     ax.barh(table["district"], table["median"], color=colors,
             xerr=[table["median"] - table["low"], table["high"] - table["median"]],
-            error_kw={"ecolor": GREY, "capsize": 3})
-    ax.set_xlim(left=0)
-    ax.set_xlabel("Median " + PRICE_LABEL.lower() + " (bars: 95% bootstrap CI)")
+            error_kw={"ecolor": DARK_GREY, "capsize": 3, "linewidth": 1})
+    for y, row in enumerate(table.itertuples()):
+        ax.text(row.high + 80, y, f"{row.median:,.0f}", va="center", fontsize=9,
+                color=ACCENT if y == len(table) - 1 else INK)
+    ax.set_xlim(0, table["high"].max() * 1.15)
+    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.set_xlabel("Median nightly price (TL); error bars: 95% bootstrap CI")
     top = table.iloc[-1]
-    ax.set_title(f"{top['district']} is the priciest of the {TOP_DISTRICTS} busiest districts", loc="left")
+    cheapest = table.iloc[0]
+    ax.set_title(f"{top['district']} costs {top['median'] / cheapest['median']:.1f}× {cheapest['district']}: "
+                 f"the widest gap among the {TOP_DISTRICTS} busiest districts", loc="left", fontsize=11)
     add_source(fig, source)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(VISUALS / "fig2_district_prices.png")
@@ -97,23 +111,33 @@ def fig_district_prices(listings, source):
 
 
 def fig_monthly_reviews(monthly, source):
-    """Monthly reviews for the three busiest districts and all others: at most four lines."""
+    """Growth of guest reviews since 2019, indexed so that each group's 2019 total = 1.
+    Absolute counts hide the story because Beyoglu is so much larger; the index
+    shows which part of the city grew fastest."""
     monthly = monthly.set_index("month")
     yearly = monthly.groupby(monthly.index.year).sum()
     first, last = 2019, yearly.index.max() - 1  # last complete year
-    lead = monthly.columns[0]
-    growth = yearly.loc[last, lead] / yearly.loc[first, lead]
+    index = yearly.loc[first:last] / yearly.loc[first]
+    fastest = index.loc[last].idxmax()
 
     fig, ax = plt.subplots(figsize=(9, 5))
-    for column, color in zip(monthly.columns, [ORANGE, BLUE, GREEN, GREY]):
-        smooth = monthly[column].rolling(3, center=True).mean()
-        ax.plot(monthly.index, smooth, color=color, linewidth=2)
-        ax.annotate(column, xy=(monthly.index[-2], smooth.iloc[-2]), xytext=(6, 0),
-                    textcoords="offset points", color=color, va="center")
+    for column in index.columns:
+        is_lead = column == fastest
+        color = ACCENT if is_lead else DARK_GREY
+        ax.plot(index.index, index[column], color=color, marker="o", markersize=4,
+                linewidth=2.5 if is_lead else 1.5, zorder=3 if is_lead else 2)
+        ax.annotate(f"{column}  {index.loc[last, column]:.0f}×", xy=(last, index.loc[last, column]),
+                    xytext=(8, 0), textcoords="offset points", va="center", color=color,
+                    fontweight="bold" if is_lead else "normal")
+    ax.axhline(1, color=GREY, linewidth=1, linestyle="--")
+    ax.axvspan(2019.6, 2021.4, color="#f0f0f0", zorder=0)
+    ax.text(2020.5, ax.get_ylim()[1] * 0.97, "COVID-19", ha="center", va="top", color=DARK_GREY, fontsize=9)
     ax.set_ylim(bottom=0)
-    ax.set_ylabel("Reviews per month (3-month average)")
-    ax.margins(x=0.12)
-    ax.set_title(f"{lead} received {growth:.0f}× more reviews in {last} than in {first}", loc="left")
+    ax.set_xlim(first - 0.3, last + 1.8)
+    ax.set_xticks(range(first, last + 1))
+    ax.set_ylabel(f"Reviews per year, relative to {first} (= 1×)")
+    ax.set_title(f"Outside the three busiest districts, reviews grew {index.loc[last, fastest]:.0f}× "
+                 f"from {first} to {last}", loc="left")
     add_source(fig, source)
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(VISUALS / "fig3_monthly_reviews.png")
@@ -121,26 +145,37 @@ def fig_monthly_reviews(monthly, source):
 
 
 def fig_price_vs_rating(listings, source):
-    """Price by guest-rating group. Most ratings are between 4.5 and 5, so a plain
-    scatter would be one dense blob; groups with box plots show the medians clearly."""
+    """Price by guest-rating group, split by room type. Entire homes and private rooms
+    are different products, so mixing them hides how rating and price relate."""
     data = listings[listings["price"].notna() & ~listings["price_outlier"]
                     & listings["review_scores_rating"].notna()].copy()
     edges = [0, 4.5, 4.7, 4.9, 5.0]
-    labels = ["below 4.5", "4.5–4.7", "4.7–4.9", "4.9–5.0"]
+    labels = ["<4.5", "4.5–4.7", "4.7–4.9", "4.9–5.0"]
     data["rating_group"] = pd.cut(data["review_scores_rating"], edges, labels=labels, include_lowest=True)
-    groups = [data.loc[data["rating_group"] == g, "price"] for g in labels]
-    tick_labels = [f"{g}\n(n = {len(v):,})" for g, v in zip(labels, groups)]
-    rho = data["price"].corr(data["review_scores_rating"], method="spearman")
+    panels = ["Entire home/apt", "Private room"]
 
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.boxplot(groups, tick_labels=tick_labels, showfliers=False,
-               medianprops={"color": ORANGE, "linewidth": 2}, boxprops={"color": BLUE})
-    ax.set_yscale("log")
-    ax.set_xlabel("Guest rating (out of 5); listings without reviews are left out")
-    ax.set_ylabel(PRICE_LABEL + ", log scale")
-    ax.set_title(f"Higher-rated listings cost a little more, but the link is weak (Spearman {rho:.2f})",
-                 loc="left")
-    add_source(fig, source)
+    fig, axes = plt.subplots(1, 2, figsize=(10, 4.8), sharey=True)
+    for ax, room in zip(axes, panels):
+        sub = data[data["room_type"] == room]
+        groups = [sub.loc[sub["rating_group"] == g, "price"] for g in labels]
+        rho = sub["price"].corr(sub["review_scores_rating"], method="spearman")
+        ax.boxplot(groups, tick_labels=[f"{g}\n(n={len(v):,})" for g, v in zip(labels, groups)],
+                   showfliers=False, patch_artist=True,
+                   boxprops={"facecolor": "#eeeeee", "edgecolor": DARK_GREY},
+                   whiskerprops={"color": DARK_GREY}, capprops={"color": DARK_GREY},
+                   medianprops={"color": ACCENT, "linewidth": 2.5})
+        for x, values in enumerate(groups, start=1):
+            ax.annotate(f"{values.median():,.0f}", xy=(x, values.median()), xytext=(0, 6),
+                        textcoords="offset points", ha="center", color=ACCENT, fontsize=9, fontweight="bold")
+        ax.set_title(f"{room.replace('/apt', '')}s  (Spearman {rho:.2f})", loc="left", fontsize=11)
+        ax.set_xlabel("Guest rating (out of 5)")
+        ax.set_yscale("log")
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
+        ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    axes[0].set_ylabel(PRICE_LABEL + ", log scale; median labelled")
+    fig.suptitle("Better-rated entire homes cost more; for private rooms the rating makes no difference",
+                 x=0.01, ha="left", fontweight="bold", color=INK)
+    add_source(fig, source + "; listings without reviews are left out")
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(VISUALS / "fig4_price_vs_rating.png")
     plt.close(fig)
