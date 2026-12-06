@@ -5,6 +5,7 @@ Static (PNG):
     fig2_district_prices.png      comparison across categories
     fig3_monthly_reviews.png      trend over time (busiest districts)
     fig4_price_vs_rating.png      relationship (price vs guest rating)
+    fig5_concentration.png        comparison: share of listings and multi-listing hosts
 Interactive (HTML):
     interactive_districts.html    plotly scatter of districts
 Advanced (HTML):
@@ -147,8 +148,8 @@ def fig_monthly_reviews(monthly, source):
 def fig_price_vs_rating(listings, source):
     """Price by guest-rating group, split by room type. Entire homes and private rooms
     are different products, so mixing them hides how rating and price relate."""
-    data = listings[listings["price"].notna() & ~listings["price_outlier"]
-                    & listings["review_scores_rating"].notna()].copy()
+    # All priced listings, extreme prices included: the outliers are drawn as dots, not hidden.
+    data = listings[listings["price"].notna() & listings["review_scores_rating"].notna()].copy()
     edges = [0, 4.5, 4.7, 4.9, 5.0]
     labels = ["<4.5", "4.5–4.7", "4.7–4.9", "4.9–5.0"]
     data["rating_group"] = pd.cut(data["review_scores_rating"], edges, labels=labels, include_lowest=True)
@@ -160,24 +161,65 @@ def fig_price_vs_rating(listings, source):
         groups = [sub.loc[sub["rating_group"] == g, "price"] for g in labels]
         rho = sub["price"].corr(sub["review_scores_rating"], method="spearman")
         ax.boxplot(groups, tick_labels=[f"{g}\n(n={len(v):,})" for g, v in zip(labels, groups)],
-                   showfliers=False, patch_artist=True,
+                   showfliers=True, patch_artist=True,
+                   flierprops={"marker": "o", "markersize": 2.5, "markerfacecolor": DARK_GREY,
+                               "markeredgecolor": "none", "alpha": 0.35},
                    boxprops={"facecolor": "#eeeeee", "edgecolor": DARK_GREY},
                    whiskerprops={"color": DARK_GREY}, capprops={"color": DARK_GREY},
                    medianprops={"color": ACCENT, "linewidth": 2.5})
         for x, values in enumerate(groups, start=1):
-            ax.annotate(f"{values.median():,.0f}", xy=(x, values.median()), xytext=(0, 6),
-                        textcoords="offset points", ha="center", color=ACCENT, fontsize=9, fontweight="bold")
+            ax.annotate(f"{values.median():,.0f}", xy=(x + 0.3, values.median()), xytext=(4, 0),
+                        textcoords="offset points", ha="left", va="center", color=ACCENT, fontsize=9,
+                        fontweight="bold", bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
         ax.set_title(f"{room.replace('/apt', '')}s  (Spearman {rho:.2f})", loc="left", fontsize=11)
         ax.set_xlabel("Guest rating (out of 5)")
         ax.set_yscale("log")
         ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:,.0f}"))
         ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    axes[0].set_ylabel(PRICE_LABEL + ", log scale; median labelled")
+    axes[0].set_ylabel(PRICE_LABEL + ", log scale")
     fig.suptitle("Better-rated entire homes cost more; for private rooms the rating makes no difference",
                  x=0.01, ha="left", fontweight="bold", color=INK)
-    add_source(fig, source + "; listings without reviews are left out")
+    add_source(fig, source + "; box = middle 50% of listings, orange line = median, "
+               "dots = outliers (beyond 1.5 × box height); listings without reviews left out")
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(VISUALS / "fig4_price_vs_rating.png")
+    plt.close(fig)
+
+
+def fig_concentration(listings, source):
+    """Supports the Beyoglu argument: share of all listings, and share run by multi-listing hosts."""
+    top = listings["district"].value_counts().head(8)
+    share = top / len(listings) * 100
+    multi = listings.groupby("district")["multi_listing_host"].mean().loc[top.index] * 100
+    city_multi = listings["multi_listing_host"].mean() * 100
+    order = share.index[::-1]
+    colors = [ACCENT if d == "Beyoglu" else GREY for d in order]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4.8), sharey=True)
+    ax1.barh(order, share[order], color=colors)
+    for y, d in enumerate(order):
+        ax1.text(share[d] + 0.5, y, f"{share[d]:.0f}%", va="center", fontsize=9,
+                 color=ACCENT if d == "Beyoglu" else INK)
+    ax1.set_xlim(0, 32)
+    ax1.set_xlabel("Share of all Istanbul listings (%)")
+    ax1.set_title("Where the listings are", loc="left", fontsize=11)
+
+    ax2.barh(order, multi[order], color=colors)
+    for y, d in enumerate(order):
+        ax2.text(multi[d] + 1, y, f"{multi[d]:.0f}%", va="center", fontsize=9,
+                 color=ACCENT if d == "Beyoglu" else INK)
+    ax2.axvline(city_multi, color=DARK_GREY, linestyle="--", linewidth=1)
+    ax2.text(city_multi - 1, -0.9, f"city average {city_multi:.0f}%", ha="right", fontsize=9, color=DARK_GREY)
+    ax2.set_ylim(-1.3, len(order) - 0.5)
+    ax2.set_xlim(0, 105)
+    ax2.set_xlabel("Listings run by hosts with more than one listing (%)")
+    ax2.set_title("Who runs them", loc="left", fontsize=11)
+
+    fig.suptitle(f"Beyoglu holds {share['Beyoglu']:.0f}% of all listings; multi-listing hosts are "
+                 f"common everywhere (city {city_multi:.0f}%)", x=0.01, ha="left", fontweight="bold", color=INK)
+    add_source(fig, source + "; the eight districts with most listings")
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.savefig(VISUALS / "fig5_concentration.png")
     plt.close(fig)
 
 
@@ -244,6 +286,7 @@ def main():
     fig_district_prices(listings, SOURCE_AIRBNB.format(snapshot=snapshot))
     fig_monthly_reviews(monthly, SOURCE_AIRBNB.format(snapshot=snapshot))
     fig_price_vs_rating(listings, SOURCE_AIRBNB.format(snapshot=snapshot))
+    fig_concentration(listings, SOURCE_AIRBNB.format(snapshot=snapshot))
     interactive_districts(districts, snapshot)
     map_district_prices(districts, snapshot)
     print(f"figures written to {VISUALS.relative_to(ROOT)}/")
