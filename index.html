@@ -16,7 +16,7 @@
 <main>
   <section>
     <h2>Why it matters</h2>
-    <p>Airbnb has become an important part of Istanbul's accommodation market, but prices and rental activity are not equally distributed across the city. In this project, we analyze Airbnb listings, nightly prices, guest reviews, and guest rating to understand how the market differs between districts. Our goal is to identify key patterns and explore the relationship between location, price, and rental activity.</p>
+    <p>Airbnb has become an important part of Istanbul's accommodation market, but prices and rental activity are not equally distributed across the city. In this project, we analyze Airbnb listings, nightly prices, guest reviews, and guest ratings to understand how the market differs between districts. Our goal is to identify key patterns and explore the relationship between location, price, and rental activity.</p>
     <p>We use the Inside Airbnb snapshot of Istanbul (25 September 2026: 27,232 listings, 624,804 reviews, 39 districts) to answer three questions:</p>
     <ol>
       <li>How do Airbnb prices vary between different districts in Istanbul?</li>
@@ -26,45 +26,55 @@
   </section>
 
   <section>
-    <h2>1. Prices across the districts</h2>
+    <h2>1. How much does a night cost, and where?</h2>
+    <p>We start with the price of a night, because it is the first thing a guest sees and it tells us which parts of the city are in demand. Before comparing districts, we look at how prices are spread across all listings.</p>
     <figure>
-      <img src="visuals/fig1_price_distribution.png" alt="Histogram of nightly prices on a log scale">
-      <figcaption><strong>Takeaway:</strong> The median nightly price in Istanbul is 3,710 TL, meaning that half of the listings cost less than this amount. Most listings are priced between 1,000 and 10,000 TL, while a small number of extremely expensive listings create a long right tail in the distribution.</figcaption>
+      <img src="visuals/fig1_price_distribution.png" alt="Histogram of nightly prices on a log scale, median 3,710 TL">
+      <figcaption><strong>Takeaway:</strong> The median nightly price in Istanbul is 3,710 TL, meaning that half of the listings cost less than this amount. Most listings are priced between 1,000 and 10,000 TL, while a small number of extremely expensive listings create a long right tail. The x-axis is logarithmic so that both cheap and very expensive listings fit on one chart. Because of the long tail we compare districts by their median, not their mean (6,022 TL), which a few extreme prices would pull up.</figcaption>
     </figure>
+    <p>With the median as our measure, we can now compare the 15 districts that have the most listings.</p>
     <figure>
-      <img src="visuals/fig2_district_prices.png" alt="Median nightly price in the 15 busiest districts with 95% confidence intervals">
-      <figcaption><strong>Takeaway:</strong> Nightly prices vary significantly across Istanbul's districts. Şile has the highest median price at approximately 5,000 TL, while Kağıthane has one of the lowest at around 2,300 TL. This means that the median price in Şile is more than twice that of Kağıthane.</figcaption>
+      <img src="visuals/fig2_district_prices.png" alt="Median nightly price in the 15 busiest districts with 95% confidence intervals; Sile highest at 5,000 TL">
+      <figcaption><strong>Takeaway:</strong> Nightly prices vary across Istanbul's districts. Şile has the highest median price at 5,000 TL, while Kağıthane has one of the lowest at 2,334 TL, so the median in Şile is more than twice that of Kağıthane. <strong>How to read the error bars:</strong> each bar's whisker is a 95% bootstrap confidence interval for the median. We resampled each district's prices 1,000 times and kept the middle 95% of the medians. A short whisker means the median is stable; a long one means we are less sure, as for Şile, which has fewer listings. Where two whiskers overlap, the difference between those districts may not be real.</figcaption>
     </figure>
+    <p>The bar chart shows how much prices differ, but not where these districts are. The map adds the geography.</p>
     <figure>
       <iframe src="visuals/map_district_prices.html" title="Map of median nightly price by district" loading="lazy"></iframe>
-      <figcaption><strong>Takeaway:</strong> The map shows that some of the highest median nightly prices are found in districts such as Silivri, Adalar, and Şile. These districts are located farther from the city center and include coastal or holiday destinations. However, some have relatively few listings, so their median prices should be interpreted carefully.</figcaption>
+      <figcaption><strong>Takeaway:</strong> Some of the highest median nightly prices are found in districts such as Silivri, Adalar and Şile. These districts are farther from the city centre and include coastal or holiday destinations. However, some have few listings (Silivri has 100), so their medians should be read with care. Hover a district to see its number of listings and median price.</figcaption>
     </figure>
   </section>
 
   <section>
-    <h2>2. Where the listings and guests are</h2>
+    <h2>2. Where are the listings, and where is activity growing?</h2>
+    <p>Prices tell us what a night costs; the number of listings tells us where Airbnb is concentrated. We first look at which districts hold the listings, then at how guest activity has changed over time.</p>
+    <figure>
+      <img src="visuals/fig5_concentration.png" alt="Share of all listings and share run by multi-listing hosts in the eight busiest districts; Beyoglu 27% and 89%">
+      <figcaption><strong>Takeaway:</strong> Beyoğlu alone holds 27% of all Istanbul listings (7,447 of 27,232), almost twice as many as Fatih (15%), the next district. Listings run by hosts with more than one listing are common everywhere: 76% across the city and 89% in Beyoğlu. So what sets Beyoğlu apart is how many listings it has, not who runs them.</figcaption>
+    </figure>
+    <p>A snapshot shows where listings are today. To see how activity has changed, we count guest reviews per year. Because Beyoğlu is so much larger than the other districts, we compare growth instead of counts: each line is set to 1 in 2019, so a value of 7 means seven times as many reviews as in 2019.</p>
     <figure>
       <img src="visuals/fig3_monthly_reviews.png" alt="Growth of yearly reviews since 2019: other districts 20x, Sisli 12x, Beyoğlu 7x, Fatih 5x">
-      <figcaption><strong>Takeaway:</strong> In this graph, we can see a significant increase in Airbnb reviews after the COVID-19 period. Reviews in other districts reached 20 times their 2019 level by 2025. This suggests that Airbnb activity is expanding beyond Istanbul's traditional tourist districts.</figcaption>
+      <figcaption><strong>Takeaway:</strong> After the drop in 2020 during COVID-19, reviews grew in every group. Reviews in the districts outside Beyoğlu, Fatih and Şişli reached 20 times their 2019 level by 2025, compared with 12 times in Şişli, 7 times in Beyoğlu and 5 times in Fatih. Airbnb activity is growing fastest outside Istanbul's traditional tourist districts.</figcaption>
     </figure>
   </section>
 
   <section>
-    <h2>3. Is there a relationship between Airbnb prices and guest ratings in Istanbul?</h2>
+    <h2>3. Is there a relationship between Airbnb prices and guest ratings?</h2>
+    <p>Finally, we ask whether listings with better ratings cost more. Entire homes and private rooms are different products, so we look at them separately.</p>
     <figure>
-      <img src="visuals/fig4_price_vs_rating.png" alt="Box plots of nightly price by guest rating group">
-      <figcaption><strong>Takeaway:</strong> In this graph, we can see that median nightly prices increase with guest ratings for entire homes(from 3,514 TL to 5,212 TL, Spearman 0.21).
-      However, there is no clear relationship for private rooms(Spearman -0.01). This suggests that the relationship between ratings and prices depends on the accommodation type. </figcaption>
-       </figure>
+      <img src="visuals/fig4_price_vs_rating.png" alt="Box plots of nightly price by guest rating group, for entire homes and private rooms, with outliers shown as dots">
+      <figcaption><strong>Takeaway:</strong> For entire homes, the median nightly price rises with the guest rating, from 3,515 TL below 4.5 to 5,234 TL at 4.9–5.0 (Spearman 0.21, a weak relationship). For private rooms there is no clear relationship (Spearman −0.01). <strong>Why box plots:</strong> each rating group holds hundreds or thousands of listings, and a box plot shows the whole spread of prices in each group, not just one average. The box covers the middle 50% of listings, the orange line is the median, and the dots are outliers, listings far above or below the rest. We show the outliers instead of hiding them; on the log axis they do not change the picture, but they show how wide prices are within each group.</figcaption>
+    </figure>
+    <p>The interactive chart brings the questions together at district level.</p>
     <figure>
       <iframe src="visuals/interactive_districts.html" title="Interactive scatter of districts: listings vs. median price" loading="lazy"></iframe>
-      <figcaption>Hover a district to see its listings, median price and share of entire homes. <strong>Takeaway:</strong> Districts with more Airbnb listings are not necessarily the most expensive. The chart shows that listing volume and median nightly price do not have a simple relationship. Differences in the share of entire-home listings may also help explain variations between districts.</figcaption>
+      <figcaption>Hover a district to see its listings, median price and share of entire homes. <strong>Takeaway:</strong> Districts with more Airbnb listings are not necessarily the most expensive: listing volume and median price are only weakly related (Spearman 0.35).</figcaption>
     </figure>
   </section>
 
   <section>
     <h2>Conclusion</h2>
-    <p>Our analysis shows that Istanbul's Airbnb market varies considerably across districts. Nightly prices depend on factors such as location and guest ratings for entire homes, while guest activity is concentrated in popular areas such as Beyoğlu. We also found that districts with more listings are not always more expensive. Overall, the results highlight the importance of considering multiple factors when comparing Airbnb markets across Istanbul. We therefore argue that Istanbul's short-term rental policy should focus first on Beyoğlu: it holds more than a quarter of all listings, and 89% of them belong to hosts with more than one listing, which suggests a commercial market rather than residents occasionally renting out their homes. However, between 2019 and 2025, the number of reviews increased 20 times in other districts and 7 times in Beyoğlu, suggesting that future Airbnb regulations should also focus on areas outside the city center.</p>
+    <p>Istanbul's Airbnb market differs strongly between districts. Prices vary with location, with medians from about 2,300 TL to 5,000 TL among the busiest districts, and better ratings go with higher prices only for entire homes. Listings are concentrated in Beyoğlu, which holds 27% of the city's listings, but guest activity has grown fastest outside the centre since 2019 (20 times versus 7 times in Beyoğlu). If the city wants to understand short-term rentals, Beyoğlu is where they are most concentrated today, and the outer districts are where they are growing fastest; both deserve attention. Our data describe these patterns but cannot show their causes or their effect on residents.</p>
   </section>
 
   <section>
